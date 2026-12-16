@@ -1,0 +1,10 @@
+.next
+node_modules
+package-lock.json
+playwright-report
+test-results
+coverage
+# Vom Planer geschrieben (Akzeptanztests sind gesperrt, docs/ gehört der Planung): nicht umformatieren
+tests/akzeptanz
+docs
+README.md
