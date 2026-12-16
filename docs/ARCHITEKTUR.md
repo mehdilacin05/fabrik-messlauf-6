@@ -9,7 +9,7 @@ Prüfen: `python3 {SKILL_DIR}/scripts/pruefe_architektur.py .` · Rechnen: `pyth
 ## 1. Kurzfassung
 - **App-Typ:** A Internes Werkzeug
 - **In einem Satz:** Web-App, in der die Büroverwaltung Geräte erfasst, ausgibt, zurücknimmt und ausmustert; Mitarbeiter sehen nur ihre eigenen Geräte.
-- **Architektur in 5 Zeilen:** (wird in Stufe 02 entworfen)
+- **Architektur in 5 Zeilen:** Modularer Monolith: eine Next.js-App (Module `geraete`, `personen`) hinter Traefik. Daten im eigenen Schema (`APP_SCHEMA`) der vorhandenen Supabase des Servers, Rechte je Zeile per RLS. Ausgeben, Zurücknehmen, Ausmustern laufen atomar in je einer DB-Funktion, die das Gerät sperrt und eine Historienzeile anhängt. Anmeldung nur Microsoft (OIDC, nur Firmenmandant). Staging als zweiter Stack mit eigener kleiner Supabase; Auslieferung per Tag `staging`/`prod`, der Server zieht.
 
 ## 2. Anforderungen (aus dem Interview)
 Quelle: Issue #1. Was das Issue nicht sagt, ist als Annahme markiert und steht unten.
@@ -32,6 +32,9 @@ Quelle: Issue #1. Was das Issue nicht sagt, ist als Annahme markiert und steht u
 - A4: „Ausmustern“ ist ein Endstatus mit Datum und Grund; ein ausgemustertes Gerät wird nie wieder ausgegeben, bleibt aber in Suche und Historie → betrifft Abschnitt 5
 - A5: Ausgeschiedene Mitarbeiter werden nicht gelöscht, sondern deaktiviert (Historie bleibt) → betrifft Abschnitt 5
 - A6: Hosting beim deutschen Anbieter des Ziels vps (Server in Deutschland); die Microsoft-Anmeldung verarbeitet nur Anmeldedaten bei Microsoft → betrifft Abschnitt 10
+- A7: Die App läuft auf dem vorhandenen VPS des Büros (keine Zusatzkosten); der Microsoft-Anbieter der Server-Supabase ist nur für den Firmenmandanten eingerichtet → betrifft Abschnitt 7, 10
+- A8: Löschung auf Anfrage (DSGVO) = Name und Mail der Person durch „gelöscht-ID“ ersetzen; die Historie bleibt → betrifft Abschnitt 5, 10
+- A9: Die erste Verwaltungsperson setzt der Betreiber einmal per SQL (steht in `docs/BETRIEB.md`); danach vergibt die Verwaltung Rollen → betrifft Abschnitt 5
 
 ## 3. Qualitätsziele
 Rang 1 gewinnt im Konflikt.
@@ -56,7 +59,56 @@ flowchart LR
 | Microsoft-Firmenkonto | Anbindung | Frage 7 |
 
 ## 5. Daten
-(Stufe 02)
+Schema aus `APP_SCHEMA`. IDs `uuid`, Zeiten `timestamptz` (UTC). Einziger Schreibweg für Status und Historie: DB-Funktionen (`security definer`, `search_path = ''`), die zuerst `ist_verwaltung()` prüfen.
+```mermaid
+erDiagram
+  personen ||--o{ geraete : besitzt
+  geraete ||--o{ historie : hat
+  personen ||--o{ historie : betrifft
+  personen {
+    uuid id PK "= auth.uid()"
+    text name
+    text email
+    text rolle "verwaltung|mitarbeiter"
+    bool aktiv
+  }
+  geraete {
+    uuid id PK
+    text kategorie "laptop|monitor|handy|headset|sonstiges"
+    text bezeichnung
+    text seriennummer UK
+    text status "lager|ausgegeben|ausgemustert"
+    uuid besitzer_id FK "nur bei ausgegeben"
+    text ausmusterung_grund
+  }
+  historie {
+    uuid id PK
+    uuid geraet_id FK
+    text aktion "erfasst|ausgegeben|zurueckgenommen|ausgemustert|geaendert"
+    uuid person_id FK
+    uuid ausgefuehrt_von FK
+    text grund
+    timestamptz created_at
+  }
+```
+| Tabelle | Inhalt | Personenbezogen | Wer liest | Wer schreibt | Konsistenz (stark / darf nachhängen) |
+|---|---|---|---|---|---|
+| personen | Konto je Microsoft-Login | name, email | eigene Zeile; Verwaltung alle | Funktion `profil_anlegen` (erste Anmeldung, nur Firmen-Maildomain, Rolle `mitarbeiter`); Rolle/aktiv nur Verwaltung per Funktion, letzte Verwaltung nicht entziehbar | stark |
+| geraete | Stammdaten, Status, Besitzer | besitzer_id | Verwaltung alle; Mitarbeiter nur `besitzer_id = auth.uid()` | Verwaltung: Stammdaten per Spaltenrecht (kategorie, bezeichnung, seriennummer); Status nur per Funktion | stark |
+| historie | anhängendes Protokoll | person_id, ausgefuehrt_von | nur Verwaltung | nur die Funktionen; Trigger verbietet Update, Delete, Truncate | stark |
+
+RLS verlangt bei jeder Regel `ist_aktiv()` (deaktiviert = sieht nichts). Constraints: `status = 'ausgegeben'` ⇔ `besitzer_id is not null` (nie zwei Besitzer, Q2); ausgemustert ist Endstatus (A4); `seriennummer` unique. Indizes: `geraete(besitzer_id)`, `historie(geraet_id, created_at)`; Suche per `ilike` (wenige hundert Zeilen, Stufe 9 nicht nötig).
+
+**Routen** (Server Actions, Rückgabe `{ ok: false, code }`; jede kann `nicht_angemeldet`, `nicht_erlaubt`, `ungueltig`):
+| Aktion | Wer | Weitere Fehler |
+|---|---|---|
+| geraet_erfassen (Client-UUID = Idempotenz) | Verwaltung | `seriennummer_vergeben` |
+| geraet_aendern | Verwaltung | `nicht_gefunden`, `seriennummer_vergeben` |
+| geraet_ausgeben (Gerät, Person) | Verwaltung | `nicht_gefunden`, `konflikt` (nicht im Lager), `person_inaktiv` |
+| geraet_zuruecknehmen, geraet_ausmustern (mit Grund) | Verwaltung | `nicht_gefunden`, `konflikt` (falscher Status) |
+| person_rolle_setzen, person_aktiv_setzen | Verwaltung | `nicht_gefunden`, `letzte_verwaltung`, `hat_geraete` (deaktivieren) |
+
+Seiten: `/geraete` (Liste, Filter, Suche, `limit` 100), `/geraete/[id]` (mit Historie), `/meine-geraete`, `/personen`; offen nur `/login`, `/auth/callback`, `/health`.
 
 ## 6. Rechnung
 ```text
