@@ -20,7 +20,15 @@ export async function POST(
   // CSRF: Browser senden bei Cross-Site-Posts Origin; fremde Origin wird abgewiesen (zusätzlich SameSite-Cookie, JSON-Pflicht).
   const origin = req.headers.get("origin");
   const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host");
-  if (origin && new URL(origin).host !== host) return antwort("nicht_erlaubt");
+  if (origin) {
+    let originHost: string | null = null;
+    try {
+      originHost = new URL(origin).host; // "null" (opake Origin) wirft: abweisen
+    } catch {
+      originHost = null;
+    }
+    if (originHost !== host) return antwort("nicht_erlaubt");
+  }
   const supabase = await serverClient();
   const ergebnis = await fuehreAktionAus(
     AKTIONEN[name],

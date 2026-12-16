@@ -31,7 +31,12 @@ export const geraetErfassen = definiereAktion({
 export const geraetAendern = definiereAktion({
   schema: z.strictObject({ id, kategorie, bezeichnung, seriennummer }),
   async ausfuehren(e, db) {
-    const { gefunden, error } = await db.geraetStammdaten(e.id, e);
+    // id nie mitschicken: authenticated darf nur (kategorie, bezeichnung, seriennummer) ändern.
+    const { gefunden, error } = await db.geraetStammdaten(e.id, {
+      kategorie: e.kategorie,
+      bezeichnung: e.bezeichnung,
+      seriennummer: e.seriennummer,
+    });
     if (error?.code === "23505")
       return { ok: false, code: "seriennummer_vergeben" };
     if (error) return ausDbFehler(error);

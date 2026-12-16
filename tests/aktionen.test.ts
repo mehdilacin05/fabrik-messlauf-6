@@ -223,3 +223,31 @@ describe("Fehlercodes der Datenbank", () => {
     keineSchreibaufrufe(e);
   });
 });
+
+it("geraet_aendern gibt nur die drei Stammdatenfelder an die DB (nie id)", async () => {
+  const e = umgebung();
+  const r = await fuehreAktionAus(
+    AKTIONEN.geraet_aendern,
+    async () => gueltig.geraet_aendern,
+    e.umg,
+  );
+  expect(r).toEqual({ ok: true });
+  expect(e.geraetStammdaten).toHaveBeenCalledWith(G, {
+    kategorie: "laptop",
+    bezeichnung: "L",
+    seriennummer: "S1",
+  });
+});
+
+it("rpc-Aktionen geben die erwarteten p_*-Argumente weiter", async () => {
+  const e = umgebung();
+  await fuehreAktionAus(
+    AKTIONEN.geraet_ausgeben,
+    async () => gueltig.geraet_ausgeben,
+    e.umg,
+  );
+  expect(e.rpc).toHaveBeenCalledWith("geraet_ausgeben", {
+    p_geraet: G,
+    p_person: U,
+  });
+});
