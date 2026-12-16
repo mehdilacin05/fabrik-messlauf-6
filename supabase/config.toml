@@ -1,0 +1,10 @@
+# Nur für den Wegwerf-Stack der CI (supabase start in app-e2e); Staging und Live haben eigene Konfiguration.
+project_id = "fabrik-messlauf-6"
+
+[api]
+enabled = true
+schemas = ["public", "graphql_public", "inventar"]
+extra_search_path = ["public", "extensions"]
+
+[db]
+major_version = 17
