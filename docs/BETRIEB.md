@@ -26,6 +26,15 @@ Stand: 2026-12-16. Stack-Kurzname `APP`: `geraete`; Datenbank-Schema `APP_SCHEMA
 - Sicherung vor jeder Migration: Volume `backup` (`scripts/migrate.sh`, die letzten 5).
 - Tägliche Sicherung des Servers ist Betrieb, nicht Teil dieses Skills.
 
+## 3a. Firmen-Maildomain (einmal, vor dem ersten Login)
+
+`profil_anlegen` legt nur Konten an, deren Anbieter Microsoft ist und deren Mail auf diese Domain endet. Ohne Eintrag legt es niemanden an (fail closed). Der Wert steht nur in der Datenbank, nicht im Browser erreichbar:
+
+```sql
+insert into inventar.konfiguration values ('firmen_maildomain', '<firmen-domain>')
+  on conflict (schluessel) do update set wert = excluded.wert;
+```
+
 ## 4. Erste Verwaltungsperson (einmal, nach dem ersten Microsoft-Login der Person)
 
 Gilt, sobald die Tabellen aus Schritt 2 eingespielt sind. Die Person meldet sich einmal an (dabei entsteht ihre Zeile als `mitarbeiter`); danach setzt der Betreiber die Rolle einmal direkt in der Datenbank (Rolle mit Rechten auf das Schema, nicht über die App):
