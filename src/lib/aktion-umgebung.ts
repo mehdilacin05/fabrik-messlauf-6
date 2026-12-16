@@ -31,7 +31,7 @@ export function umgebungVon(supabase: Client): Umgebung {
           .update(werte)
           .eq("id", id)
           .select("id");
-        return { gefunden: (data?.length ?? 0) > 0, error };
+        return { gefunden: !!data && data.length > 0, error };
       },
     },
   };
