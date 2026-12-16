@@ -7,6 +7,7 @@ import {
   expect,
   it,
 } from "vitest";
+import { readdirSync, readFileSync } from "node:fs";
 import pg from "pg";
 
 // DB-Tests gegen die Test-DB aus `make testdb` (DATABASE_URL). Jeder Test läuft in einer Transaktion und wird zurückgerollt.
@@ -15,7 +16,18 @@ const DOMAIN = "firma.test";
 
 beforeAll(() => db.connect());
 afterAll(() => db.end());
-beforeEach(() => db.query("begin"));
+// Jeder Test baut das Schema aus den Migrationen des Arbeitsverzeichnisses neu auf (DDL ist transaktional, Rollback räumt auf).
+// So prüft der Test den Code dieses Stands und nicht, was zufällig schon in der Datenbank liegt (make test-rot).
+const migrationen = () =>
+  readdirSync("supabase/migrations")
+    .filter((f) => f.endsWith(".sql"))
+    .sort()
+    .map((f) => readFileSync(`supabase/migrations/${f}`, "utf8"));
+beforeEach(async () => {
+  await db.query("begin");
+  await db.query("drop schema if exists inventar cascade");
+  for (const sql of migrationen()) await db.query(sql);
+});
 afterEach(() => db.query("rollback"));
 
 async function konto(name: string, provider = "azure", domain = DOMAIN) {
