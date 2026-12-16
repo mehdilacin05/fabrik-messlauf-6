@@ -5,6 +5,9 @@ Ergebnisse der Läufe (eine Zeile je Lauf; legt der erste Bauschritt an) und die
 ## Läufe
 | Datum | Schritt | Kennung | Befehl | Ergebnis | Stand (SHA) |
 |---|---|---|---|---|---|
+| 2026-12-16 | 1 | Gerüst | `make check` | Exit 0 | 678d5e9 |
+| 2026-12-16 | 1 | Gerüst | `make image-groesse` | Exit 0, 316 MB (Grenze 350 MB) | 678d5e9 |
+| 2026-12-16 | 1 | Gerüst | `make health-test` | Exit 0, 200 mit revision = HEAD, 503 ohne Datenbank | 678d5e9 |
 
 ## Betreiber-Abnahme nach Promote
 Was nur mit Server- oder Fremdzugang prüfbar ist. Der Betreiber prüft nach dem Promote und trägt Datum und Ergebnis ein.
