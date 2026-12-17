@@ -3,10 +3,10 @@ import { serverClient } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
 
-// Nur für Akzeptanztests im Wegwerf-Stack (tests/e2e/app.env: E2E_TESTLOGIN=ja): Passwort-Anmeldung, damit Playwright
+// Nur für Akzeptanztests im Wegwerf-Stack (tests/e2e/app.env: TESTLOGIN=ja): Passwort-Anmeldung, damit Playwright
 // ohne Microsoft eine Sitzung bekommt. In prod nie aktiv, auch nicht mit gesetztem Schalter; sonst 404 wie jede unbekannte Route.
 const erlaubt = () =>
-  process.env.E2E_TESTLOGIN === "ja" && process.env.APP_ENV !== "prod";
+  process.env.TESTLOGIN === "ja" && process.env.APP_ENV !== "prod";
 
 export async function POST(req: Request) {
   if (!erlaubt()) return new Response("Not Found", { status: 404 });
