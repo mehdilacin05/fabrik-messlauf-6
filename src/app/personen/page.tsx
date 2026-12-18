@@ -12,12 +12,12 @@ export default async function Personen() {
     .select("id, name, email, rolle, aktiv")
     .order("name")
     .limit(500);
-  if (error) throw new Error(`personen lesen: ${error.message}`);
+  if (error || !data) throw new Error(`personen lesen: ${error?.message}`);
   return (
     <main>
       <Navigation />
       <h1>Personen</h1>
-      <PersonenTabelle personen={(data ?? []) as PersonZeile[]} />
+      <PersonenTabelle personen={data as PersonZeile[]} />
     </main>
   );
 }

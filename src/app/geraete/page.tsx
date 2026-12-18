@@ -23,8 +23,8 @@ export default async function Geraete() {
     )
     .order("created_at", { ascending: false })
     .limit(100);
-  if (error) throw new Error(`geraete lesen: ${error.message}`);
-  const zeilen = (data ?? []) as unknown as Zeile[];
+  if (error || !data) throw new Error(`geraete lesen: ${error?.message}`);
+  const zeilen = data as unknown as Zeile[];
   return (
     <main>
       <Navigation />
@@ -49,7 +49,7 @@ export default async function Geraete() {
               <td>{g.kategorie}</td>
               <td>{g.bezeichnung}</td>
               <td>{g.status}</td>
-              <td>{g.besitzer?.name ?? ""}</td>
+              <td>{g.besitzer?.name}</td>
             </tr>
           ))}
         </tbody>

@@ -52,8 +52,8 @@ export default async function GeraetSeite({
     )
     .eq("geraet_id", id.data)
     .order("created_at", { ascending: true });
-  if (hFehler) throw new Error(`historie lesen: ${hFehler.message}`);
-  const historie = (h ?? []) as unknown as Eintrag[];
+  if (hFehler || !h) throw new Error(`historie lesen: ${hFehler?.message}`);
+  const historie = h as unknown as Eintrag[];
 
   // Nur ausgeben darf man an aktive Personen. shortcut: höchstens 500 Personen im Auswahlfeld, bei größerem Büro durch Suche ersetzen.
   const { data: personen, error: pFehler } = await db
@@ -62,7 +62,8 @@ export default async function GeraetSeite({
     .eq("aktiv", true)
     .order("name")
     .limit(500);
-  if (pFehler) throw new Error(`personen lesen: ${pFehler.message}`);
+  if (pFehler || !personen)
+    throw new Error(`personen lesen: ${pFehler?.message}`);
 
   return (
     <main>
@@ -91,7 +92,7 @@ export default async function GeraetSeite({
       <GeraetAktionen
         geraet={geraet.id}
         status={geraet.status}
-        personen={personen ?? []}
+        personen={personen}
       />
       <h2>Historie</h2>
       <table data-testid="historie">
@@ -113,9 +114,9 @@ export default async function GeraetSeite({
                 })}
               </td>
               <td>{e.aktion}</td>
-              <td>{e.person?.name ?? ""}</td>
-              <td>{e.von?.name ?? ""}</td>
-              <td>{e.grund ?? ""}</td>
+              <td>{e.person?.name}</td>
+              <td>{e.von?.name}</td>
+              <td>{e.grund}</td>
             </tr>
           ))}
         </tbody>
