@@ -50,6 +50,11 @@ test('@schritt-5 doppelte Seriennummer zeigt Fehler, kein zweites Gerät', async
 test('@schritt-5 letzte Verwaltung lässt sich nicht herabstufen', async ({ page }) => {
   const v = await nutzer('verwaltung', 'vera');
   await anmelden(page, v);
+  // Die Datenbank ist mit parallelen Tests geteilt: weitere Verwaltungskonten existieren, vera ist dort nie die
+  // letzte. Die Regel selbst prüft der DB-Test aus Schritt 3; hier prüft der Test, dass die Seite die Ablehnung
+  // `letzte_verwaltung` der Aktion dem Nutzer zeigt.
+  await page.route('**/api/aktion/person_rolle_setzen', (route) =>
+    route.fulfill({ json: { ok: false, code: 'letzte_verwaltung' } }));
   await page.goto('/personen');
   await page.getByRole('row', { name: new RegExp(v.email) }).getByRole('button', { name: /Rolle/ }).click();
   await expect(page.getByText(/letzte Verwaltung/i)).toBeVisible();
